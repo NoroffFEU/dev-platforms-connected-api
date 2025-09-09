@@ -28,6 +28,30 @@ app.get("/users", async (req, res) => {
   }
 });
 
+app.get("/users/:id", async (req, res) => {
+  try {
+    const userId = Number(req.params.id);
+
+    if (isNaN(userId)) {
+      return res.status(400).json({ error: "Invalid user id" });
+    }
+
+    const [rows] = await pool.execute("select * from users where id = ?", [
+      userId,
+    ]);
+    const users = rows as User[];
+
+    if (users.length === 0) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    res.json(users[0]);
+  } catch (error) {
+    console.error("Error", error);
+    res.status(500).json({ error: "Failed to fetch user" });
+  }
+});
+
 app.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
 });
