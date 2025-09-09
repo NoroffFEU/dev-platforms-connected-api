@@ -18,8 +18,22 @@ interface User {
 }
 
 app.get("/users", async (req, res) => {
+  // users?page=1&limit=10
+
+  const page = Number(req.query.page) || 1;
+  const limit = Number(req.query.limit) || 10;
+
+  const offset = (page - 1) * limit;
+
+  console.log("page ", page);
+  console.log("limit ", limit);
+  console.log("offset ", offset);
+
   try {
-    const [rows] = await pool.execute("select * from users");
+    const [rows] = await pool.execute("select * from users limit ? offset ?", [
+      limit.toString(),
+      offset.toString(),
+    ]);
     const users = rows as User[];
     res.json(users);
   } catch (error) {
