@@ -74,16 +74,46 @@ app.post("/users", async (req, res) => {
     return res.status(400).json({ error: "Username and email are required" });
   }
 
-  const [result]: [ResultSetHeader, any] = await pool.execute(
-    "insert into users (username, email) values (?, ?)",
-    [username, email]
-  );
+  try {
+    const [result]: [ResultSetHeader, any] = await pool.execute(
+      "insert into users (username, email) values (?, ?)",
+      [username, email]
+    );
 
-  const user: User = { id: result.insertId, username, email };
+    const user: User = { id: result.insertId, username, email };
 
-  res.status(201).json(user);
+    res.status(201).json(user);
+  } catch (error) {
+    console.error("Error", error);
+    res.status(500).json({ error: "Failed to create user" });
+  }
+});
+
+app.put("/users/:id", async (req, res) => {
+  const userId = Number(req.params.id);
+  const { username, email } = req.body;
+
+  if (isNaN(userId)) {
+    return res.status(400).json({ error: "Invalid user ID" });
+  }
+
+  if (!username || !email) {
+    return res.status(400).json({ error: "Username and email are required" });
+  }
 
   try {
+    const [result]: [ResultSetHeader, any] = await pool.execute(
+      "update users set username = ?, email = ? where id = ?",
+      [username, email, userId]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    const user: User = { id: userId, username, email };
+
+    res.json(user);
   } catch (error) {
     console.error("Error", error);
     res.status(500).json({ error: "Failed to create user" });
