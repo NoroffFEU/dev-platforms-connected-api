@@ -116,7 +116,59 @@ app.put("/users/:id", async (req, res) => {
     res.json(user);
   } catch (error) {
     console.error("Error", error);
-    res.status(500).json({ error: "Failed to create user" });
+    res.status(500).json({ error: "Failed to update user" });
+  }
+});
+
+app.patch("/users/:id", async (req, res) => {
+  const userId = Number(req.params.id);
+  const { username, email } = req.body;
+
+  if (isNaN(userId)) {
+    return res.status(400).json({ error: "Invalid user ID" });
+  }
+
+  if (!username && !email) {
+    return res
+      .status(400)
+      .json({ error: "At least one of username or email is required" });
+  }
+
+  const fieldsToUpdate = [];
+  const values = [];
+
+  if (username) {
+    fieldsToUpdate.push("username = ?");
+    values.push(username);
+  }
+
+  if (email) {
+    fieldsToUpdate.push("email = ?");
+    values.push(email);
+  }
+
+  values.push(userId);
+
+  try {
+    const query = `update users set ${fieldsToUpdate.join(", ")} where id = ?`;
+
+    const [result]: [ResultSetHeader, any] = await pool.execute(query, values);
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    const [rows] = await pool.execute("select * from users where id = ?", [
+      userId,
+    ]);
+
+    const users = rows as User[];
+    const user = users[0];
+
+    res.json(user);
+  } catch (error) {
+    console.error("Error", error);
+    res.status(500).json({ error: "Failed to update user" });
   }
 });
 
