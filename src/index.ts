@@ -74,16 +74,15 @@ app.post("/users", async (req, res) => {
     return res.status(400).json({ error: "Username and email are required" });
   }
 
-  const [result]: [ResultSetHeader, any] = await pool.execute(
-    "insert into users (username, email) values (?, ?)",
-    [username, email]
-  );
-
-  const user: User = { id: result.insertId, username, email };
-
-  res.status(201).json(user);
-
   try {
+    const [result]: [ResultSetHeader, any] = await pool.execute(
+      "insert into users (username, email) values (?, ?)",
+      [username, email]
+    );
+
+    const user: User = { id: result.insertId, username, email };
+
+    res.status(201).json(user);
   } catch (error) {
     console.error("Error", error);
     res.status(500).json({ error: "Failed to create user" });
