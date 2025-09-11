@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import { pool } from "./database";
+import { ResultSetHeader } from "mysql2";
 
 dotenv.config();
 
@@ -63,6 +64,29 @@ app.get("/users/:id", async (req, res) => {
   } catch (error) {
     console.error("Error", error);
     res.status(500).json({ error: "Failed to fetch user" });
+  }
+});
+
+app.post("/users", async (req, res) => {
+  const { username, email } = req.body;
+
+  if (!username || !email) {
+    return res.status(400).json({ error: "Username and email are required" });
+  }
+
+  const [result]: [ResultSetHeader, any] = await pool.execute(
+    "insert into users (username, email) values (?, ?)",
+    [username, email]
+  );
+
+  const user: User = { id: result.insertId, username, email };
+
+  res.status(201).json(user);
+
+  try {
+  } catch (error) {
+    console.error("Error", error);
+    res.status(500).json({ error: "Failed to create user" });
   }
 });
 
