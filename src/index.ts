@@ -18,6 +18,19 @@ interface User {
   email: string;
 }
 
+interface Post {
+  id: number;
+  title: string;
+  content: string;
+  user_id: number;
+  created_at: string;
+}
+
+interface PostWithUser extends Post {
+  username: string;
+  email: string;
+}
+
 app.get("/users", async (req, res) => {
   // users?page=1&limit=10
 
@@ -193,6 +206,79 @@ app.delete("/users/:id", async (req, res) => {
   } catch (error) {
     console.error("Error", error);
     res.status(500).json({ error: "Failed to delete user" });
+  }
+});
+
+app.get("/posts", async (req, res) => {
+  try {
+    const [rows] = await pool.execute(`
+      select posts.title, posts.content, posts.id, posts.created_at, users.username, users.email
+      from posts
+      inner join users on posts.user_id = users.id
+      order by posts.created_at desc
+      `);
+
+    const posts = rows as PostWithUser[];
+
+    res.json(posts);
+  } catch (error) {
+    console.error("Error", error);
+    res.status(500).json({ error: "Failed to fetch user" });
+  }
+});
+
+app.get("/users/:id/posts", async (req, res) => {
+  try {
+    const userId = Number(req.params.id);
+
+    if (isNaN(userId)) {
+      return res.status(400).json({ error: "Invalid user ID" });
+    }
+
+    const [rows] = await pool.execute(
+      `
+      select posts.title, posts.content, posts.id, posts.created_at
+      from posts
+      where posts.user_id = ?
+      order by posts.created_at desc
+      `,
+      [userId]
+    );
+
+    const posts = rows as Post[];
+
+    res.json(posts);
+  } catch (error) {
+    console.error("Error", error);
+    res.status(500).json({ error: "Failed to fetch user" });
+  }
+});
+
+app.get("/users/:id/posts-with-user", async (req, res) => {
+  try {
+    const userId = Number(req.params.id);
+
+    if (isNaN(userId)) {
+      return res.status(400).json({ error: "Invalid user ID" });
+    }
+
+    const [rows] = await pool.execute(
+      `
+      select posts.title, posts.content, posts.id, posts.created_at, users.username, users.email
+      from posts
+      inner join users on posts.user_id = users.id
+      where users.id = ?
+      order by posts.created_at desc
+      `,
+      [userId]
+    );
+
+    const posts = rows as PostWithUser[];
+
+    res.json(posts);
+  } catch (error) {
+    console.error("Error", error);
+    res.status(500).json({ error: "Failed to fetch posts" });
   }
 });
 
