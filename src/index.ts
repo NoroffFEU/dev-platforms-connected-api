@@ -12,25 +12,6 @@ const PORT = process.env.PORT || 3000;
 app.use(express.json());
 app.use(cors());
 
-interface User {
-  id: number;
-  username: string;
-  email: string;
-}
-
-interface Post {
-  id: number;
-  title: string;
-  content: string;
-  user_id: number;
-  created_at: string;
-}
-
-interface PostWithUser extends Post {
-  username: string;
-  email: string;
-}
-
 app.get("/users", async (req, res) => {
   // users?page=1&limit=10
 
