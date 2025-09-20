@@ -2,6 +2,11 @@ import { Router } from "express";
 import { ResultSetHeader } from "mysql2";
 import { pool } from "../database";
 import { User, Post, PostWithUser } from "../interfaces";
+import {
+  validatePartialUserData,
+  validateRequiredUserData,
+  validateUserId,
+} from "../middleware/validation";
 
 const router = Router();
 
@@ -30,13 +35,9 @@ router.get("/", async (req, res) => {
   }
 });
 
-router.get("/:id", async (req, res) => {
+router.get("/:id", validateUserId, async (req, res) => {
   try {
     const userId = Number(req.params.id);
-
-    if (isNaN(userId)) {
-      return res.status(400).json({ error: "Invalid user id" });
-    }
 
     const [rows] = await pool.execute("select * from users where id = ?", [
       userId,
@@ -54,12 +55,8 @@ router.get("/:id", async (req, res) => {
   }
 });
 
-router.post("/", async (req, res) => {
+router.post("/", validateRequiredUserData, async (req, res) => {
   const { username, email } = req.body;
-
-  if (!username || !email) {
-    return res.status(400).json({ error: "Username and email are required" });
-  }
 
   try {
     const [result]: [ResultSetHeader, any] = await pool.execute(
@@ -76,95 +73,88 @@ router.post("/", async (req, res) => {
   }
 });
 
-router.put("/:id", async (req, res) => {
-  const userId = Number(req.params.id);
-  const { username, email } = req.body;
+router.put(
+  "/:id",
+  validateUserId,
+  validateRequiredUserData,
+  async (req, res) => {
+    const userId = Number(req.params.id);
+    const { username, email } = req.body;
 
-  if (isNaN(userId)) {
-    return res.status(400).json({ error: "Invalid user ID" });
+    try {
+      const [result]: [ResultSetHeader, any] = await pool.execute(
+        "update users set username = ?, email = ? where id = ?",
+        [username, email, userId]
+      );
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const user: User = { id: userId, username, email };
+
+      res.json(user);
+    } catch (error) {
+      console.error("Error", error);
+      res.status(500).json({ error: "Failed to update user" });
+    }
   }
+);
 
-  if (!username || !email) {
-    return res.status(400).json({ error: "Username and email are required" });
-  }
+router.patch(
+  "/:id",
+  validateUserId,
+  validatePartialUserData,
+  async (req, res) => {
+    const userId = Number(req.params.id);
+    const { username, email } = req.body;
 
-  try {
-    const [result]: [ResultSetHeader, any] = await pool.execute(
-      "update users set username = ?, email = ? where id = ?",
-      [username, email, userId]
-    );
+    const fieldsToUpdate = [];
+    const values = [];
 
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ error: "User not found" });
+    if (username) {
+      fieldsToUpdate.push("username = ?");
+      values.push(username);
     }
 
-    const user: User = { id: userId, username, email };
-
-    res.json(user);
-  } catch (error) {
-    console.error("Error", error);
-    res.status(500).json({ error: "Failed to update user" });
-  }
-});
-
-router.patch("/:id", async (req, res) => {
-  const userId = Number(req.params.id);
-  const { username, email } = req.body;
-
-  if (isNaN(userId)) {
-    return res.status(400).json({ error: "Invalid user ID" });
-  }
-
-  if (!username && !email) {
-    return res
-      .status(400)
-      .json({ error: "At least one of username or email is required" });
-  }
-
-  const fieldsToUpdate = [];
-  const values = [];
-
-  if (username) {
-    fieldsToUpdate.push("username = ?");
-    values.push(username);
-  }
-
-  if (email) {
-    fieldsToUpdate.push("email = ?");
-    values.push(email);
-  }
-
-  values.push(userId);
-
-  try {
-    const query = `update users set ${fieldsToUpdate.join(", ")} where id = ?`;
-
-    const [result]: [ResultSetHeader, any] = await pool.execute(query, values);
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ error: "User not found" });
+    if (email) {
+      fieldsToUpdate.push("email = ?");
+      values.push(email);
     }
 
-    const [rows] = await pool.execute("select * from users where id = ?", [
-      userId,
-    ]);
+    values.push(userId);
 
-    const users = rows as User[];
-    const user = users[0];
+    try {
+      const query = `update users set ${fieldsToUpdate.join(
+        ", "
+      )} where id = ?`;
 
-    res.json(user);
-  } catch (error) {
-    console.error("Error", error);
-    res.status(500).json({ error: "Failed to update user" });
+      const [result]: [ResultSetHeader, any] = await pool.execute(
+        query,
+        values
+      );
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const [rows] = await pool.execute("select * from users where id = ?", [
+        userId,
+      ]);
+
+      const users = rows as User[];
+      const user = users[0];
+
+      res.json(user);
+    } catch (error) {
+      console.error("Error", error);
+      res.status(500).json({ error: "Failed to update user" });
+    }
   }
-});
+);
 
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", validateUserId, async (req, res) => {
   const userId = Number(req.params.id);
-
-  if (isNaN(userId)) {
-    return res.status(400).json({ error: "Invalid user ID" });
-  }
 
   try {
     const [result]: [ResultSetHeader, any] = await pool.execute(
@@ -183,13 +173,9 @@ router.delete("/:id", async (req, res) => {
   }
 });
 
-router.get("/:id/posts", async (req, res) => {
+router.get("/:id/posts", validateUserId, async (req, res) => {
   try {
     const userId = Number(req.params.id);
-
-    if (isNaN(userId)) {
-      return res.status(400).json({ error: "Invalid user ID" });
-    }
 
     const [rows] = await pool.execute(
       `
@@ -210,13 +196,9 @@ router.get("/:id/posts", async (req, res) => {
   }
 });
 
-router.get("/:id/posts-with-user", async (req, res) => {
+router.get("/:id/posts-with-user", validateUserId, async (req, res) => {
   try {
     const userId = Number(req.params.id);
-
-    if (isNaN(userId)) {
-      return res.status(400).json({ error: "Invalid user ID" });
-    }
 
     const [rows] = await pool.execute(
       `
