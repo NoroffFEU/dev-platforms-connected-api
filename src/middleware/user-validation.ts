@@ -7,7 +7,7 @@ const userIdSchema = z.object({
 
 const requiredUserDataSchema = z.object({
   username: z
-    .string()
+    .string("Username must be a string")
     .min(2, "Username must be at least 2 characters")
     .max(50, "Username must not exceed 50 characters"),
   email: z.email("Email must be a valid email"),

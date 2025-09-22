@@ -6,7 +6,7 @@ import {
   validatePartialUserData,
   validateRequiredUserData,
   validateUserId,
-} from "../middleware/validation";
+} from "../middleware/user-validation";
 
 const router = Router();
 
