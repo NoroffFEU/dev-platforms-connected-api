@@ -1,12 +1,13 @@
 import { Router } from "express";
 import { ResultSetHeader } from "mysql2";
 import { pool } from "../database";
-import { User, Post, PostWithUser } from "../interfaces";
+import { User, Post, PostWithUser, UserResponse } from "../interfaces";
 import {
   validatePartialUserData,
   validateRequiredUserData,
   validateUserId,
 } from "../middleware/user-validation";
+import { authenticateToken } from "../middleware/auth-validation";
 
 const router = Router();
 
@@ -442,11 +443,18 @@ router.put(
  */
 router.patch(
   "/:id",
+  authenticateToken,
   validateUserId,
   validatePartialUserData,
   async (req, res) => {
     const userId = Number(req.params.id);
     const { username, email } = req.body;
+
+    if (req.user!.id !== userId) {
+      return res.status(403).json({
+        error: "Users can only update their own account",
+      });
+    }
 
     const fieldsToUpdate = [];
     const values = [];
@@ -477,11 +485,12 @@ router.patch(
         return res.status(404).json({ error: "User not found" });
       }
 
-      const [rows] = await pool.execute("select * from users where id = ?", [
-        userId,
-      ]);
+      const [rows] = await pool.execute(
+        "select id, username, email from users where id = ?",
+        [userId]
+      );
 
-      const users = rows as User[];
+      const users = rows as UserResponse[];
       const user = users[0];
 
       res.json(user);
